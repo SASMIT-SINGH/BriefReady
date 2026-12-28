@@ -1,4 +1,4 @@
-# BriefReady
+# BriefReady 
 
 BriefReady turns a raw pasted client project request into a structured draft brief separating confirmed requirements, unclear wording, and missing decisions. It never invents details—it only quotes, flags, and templates.
 
