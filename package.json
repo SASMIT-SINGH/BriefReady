@@ -1,0 +1,11 @@
+{
+  "name": "briefready-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency deterministic project-brief analysis engine for BriefReady.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}

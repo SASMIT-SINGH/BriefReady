@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BriefReady — Deterministic Client Brief Builder</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --bg-mesh-1: rgba(15, 118, 110, 0.08);
+      --bg-mesh-2: rgba(30, 58, 138, 0.06);
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-hover: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-2: #334155;
+      --muted: #64748b;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --primary-soft: #f0fdfa;
+      --primary-ring: rgba(15, 118, 110, 0.22);
+      --ok-bg: #dcfce7;
+      --ok-fg: #166534;
+      --ok-border: #86efac;
+      --warn-bg: #fef3c7;
+      --warn-fg: #92400e;
+      --warn-border: #fcd34d;
+      --miss-bg: #fee2e2;
+      --miss-fg: #991b1b;
+      --miss-border: #fca5a5;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px -6px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+      --shadow-lg: 0 18px 40px -12px rgba(15, 23, 42, 0.14);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --bg-mesh-1: rgba(20, 184, 166, 0.12);
+      --bg-mesh-2: rgba(59, 130, 246, 0.10);
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --surface-hover: #273549;
+      --border: #263244;
+      --border-strong: #3b4b63;
+      --text: #f8fafc;
+      --text-2: #cbd5e1;
+      --muted: #94a3b8;
+      --primary: #14b8a6;
+      --primary-hover: #2dd4bf;
+      --primary-soft: rgba(20, 184, 166, 0.12);
+      --primary-ring: rgba(20, 184, 166, 0.3);
+      --ok-bg: rgba(22, 163, 74, 0.18);
+      --ok-fg: #86efac;
+      --ok-border: rgba(134, 239, 172, 0.35);
+      --warn-bg: rgba(217, 119, 6, 0.2);
+      --warn-fg: #fcd34d;
+      --warn-border: rgba(252, 211, 77, 0.35);
+      --miss-bg: rgba(220, 38, 38, 0.2);
+      --miss-fg: #fca5a5;
+      --miss-border: rgba(252, 165, 165, 0.35);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 10px 28px -6px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 22px 48px -12px rgba(0, 0, 0, 0.6);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.35s var(--ease-smooth), color 0.35s var(--ease-smooth);
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 12% 10%, var(--bg-mesh-1), transparent 42%),
+        radial-gradient(circle at 88% 85%, var(--bg-mesh-2), transparent 45%);
+      animation: ambientFloat 16s ease-in-out infinite alternate;
+    }
+
+    @keyframes ambientFloat {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(-1.5%, 1.5%, 0) scale(1.04); }
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: color-mix(in srgb, var(--surface) 84%, transparent);
+      border-bottom: 1px solid var(--border);
+      transition: background-color 0.3s var(--ease-smooth), border-color 0.3s var(--ease-smooth);
+    }
+
+    .topbar-inner {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: center; gap: 11px; }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary), #0284c7);
+      display: grid;
+      place-items: center;
+      color: #fff;
+      box-shadow: 0 6px 16px -4px rgba(15, 118, 110, 0.45);
+      flex-shrink: 0;
+      transition: transform 0.35s var(--ease-spring);
+    }
+    .brand:hover .brand-logo { transform: rotate(-6deg) scale(1.06); }
+
+    .brand-text h1 {
+      font-size: 1.12rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin: 0;
+      line-height: 1.1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-local {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+      animation: pulseDot 2.2s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.45); }
+    }
+
+    .brand-sub { font-size: 0.78rem; color: var(--muted); margin: 2px 0 0 0; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.2s var(--ease-spring), background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: var(--surface-hover); border-color: var(--border-strong); transform: translateY(-1px); }
+    .btn:active { transform: translateY(0) scale(0.98); }
+    .btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--primary-ring); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), #0d9488);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 14px -3px rgba(15, 118, 110, 0.45);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, var(--primary-hover), var(--primary));
+      border-color: transparent;
+      box-shadow: 0 8px 20px -4px rgba(15, 118, 110, 0.55);
+    }
+
+    .btn-icon { padding: 8px; width: 36px; height: 36px; justify-content: center; }
+    .btn-sm { font-size: 0.76rem; padding: 5px 10px; border-radius: 7px; }
+
+    .workspace {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: minmax(320px, 41%) minmax(0, 59%);
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; padding: 14px; }
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .left-sticky { position: sticky; top: 78px; display: flex; flex-direction: column; gap: 16px; }
+    @media (max-width: 980px) { .left-sticky { position: static; } }
+
+    .panel-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-2);
+    }
+
+    .panel-title { font-size: 0.92rem; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 8px; }
+    .panel-body { padding: 16px 18px; }
+    .input-wrap { position: relative; border-radius: var(--radius-md); overflow: hidden; }
+
+    textarea#requestInput {
+      width: 100%;
+      min-height: 132px;
+      resize: vertical;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.94rem;
+      line-height: 1.55;
+      padding: 12px 14px;
+      transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+      display: block;
+    }
+
+    textarea#requestInput:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: var(--surface);
+      box-shadow: 0 0 0 4px var(--primary-ring);
+    }
+
+    .scan-beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      top: -6px;
+      background: linear-gradient(90deg, transparent, var(--primary), #38bdf8, transparent);
+      box-shadow: 0 0 14px 3px var(--primary-ring);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .input-wrap.scanning .scan-beam { animation: scanSweep 0.55s var(--ease-smooth) forwards; }
+
+    @keyframes scanSweep {
+      0% { top: 0%; opacity: 0; }
+      15% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { top: 100%; opacity: 0; }
+    }
+
+    .sample-row { margin-top: 11px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .sample-label { font-size: 0.74rem; font-weight: 600; color: var(--muted); margin-right: 2px; }
+
+    .chip-sample {
+      font-family: inherit;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-2);
+      cursor: pointer;
+      transition: all 0.2s var(--ease-spring);
+    }
+
+    .chip-sample:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+      transform: translateY(-1px);
+    }
+
+    .input-actions { margin-top: 13px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+    .pipeline-bar {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pipe-step {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid transparent;
+      transition: all 0.28s var(--ease-spring);
+    }
+
+    .pipe-step.done {
+      color: var(--primary);
+      background: var(--primary-soft);
+      border-color: color-mix(in srgb, var(--primary) 26%, transparent);
+    }
+
+    .pipe-step.active { transform: scale(1.06); box-shadow: 0 0 0 2px var(--primary-ring); }
+    .runtime-tag { font-size: 0.72rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+
+    .source-trace-box {
+      font-size: 0.94rem;
+      line-height: 1.75;
+      color: var(--text-2);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 13px 15px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .hl-confirmed {
+      background: var(--ok-bg);
+      color: var(--ok-fg);
+      padding: 1px 4px;
+      border-radius: 4px;
+      border-bottom: 2px solid var(--ok-border);
+      cursor: pointer;
+      transition: all 0.25s var(--ease-spring);
+    }
+
+    .hl-unclear {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      padding: 1px 4px;
+      border-radius: 4px;
+      border-bottom: 2px dashed var(--warn-fg);
+      cursor: pointer;
+      transition: all 0.25s var(--ease-spring);
+    }
+
+    .hl-pulse { animation: tracePulse 0.9s var(--ease-spring); }
+
+    @keyframes tracePulse {
+      0% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0.7); transform: scale(1); }
+      35% { box-shadow: 0 0 0 8px rgba(15, 118, 110, 0); transform: scale(1.05); }
+      100% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); transform: scale(1); }
+    }
+
+    .legend-row { margin-top: 10px; display: flex; align-items: center; gap: 14px; font-size: 0.75rem; color: var(--muted); flex-wrap: wrap; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 5px; vertical-align: middle; }
+
+    .right-stack { display: flex; flex-direction: column; gap: 16px; }
+    .summary-card { padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+    .gauge-wrap { display: flex; align-items: center; gap: 14px; }
+    .gauge-svg { width: 66px; height: 66px; transform: rotate(-90deg); flex-shrink: 0; }
+    .gauge-bg { fill: none; stroke: var(--border); stroke-width: 6.5; }
+    .gauge-fill { fill: none; stroke: var(--primary); stroke-width: 6.5; stroke-linecap: round; transition: stroke-dashoffset 0.8s var(--ease-spring), stroke 0.4s; }
+    .gauge-text h2 { font-size: 1.02rem; font-weight: 800; margin: 0; letter-spacing: -0.01em; }
+    .gauge-text p { font-size: 0.8rem; color: var(--muted); margin: 2px 0 0 0; }
+    .kpi-group { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .kpi-pill {
+      min-width: 94px;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      text-align: center;
+      transition: transform 0.25s var(--ease-spring);
+    }
+    .kpi-pill:hover { transform: translateY(-2px); }
+    .kpi-num { font-size: 1.25rem; font-weight: 800; line-height: 1.1; display: block; font-variant-numeric: tabular-nums; }
+    .kpi-lbl { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-fg); }
+    .kpi-warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-fg); }
+    .kpi-miss { background: var(--miss-bg); border-color: var(--miss-border); color: var(--miss-fg); }
+
+    .tabs-bar {
+      display: flex;
+      gap: 6px;
+      padding: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.22s var(--ease-spring);
+    }
+    .tab-btn:hover { color: var(--text); background: var(--surface-hover); }
+    .tab-btn.active { background: var(--primary); color: #ffffff; box-shadow: 0 3px 10px -2px rgba(15, 118, 110, 0.45); }
+
+    .brief-section { animation: cardEnter 0.48s var(--ease-spring) both; }
+    .brief-section.hidden-tab { display: none; }
+
+    @keyframes cardEnter {
+      from { opacity: 0; transform: translateY(14px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .item-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .item-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      background: var(--surface-2);
+      transition: border-color 0.2s, transform 0.25s var(--ease-spring), box-shadow 0.25s, background-color 0.2s;
+      animation: itemPop 0.4s var(--ease-spring) both;
+    }
+    .item-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-sm); }
+    .item-card.flash-focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-ring); transform: scale(1.01); }
+
+    @keyframes itemPop {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .badge-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-fg); }
+    .badge-miss { background: var(--miss-bg); color: var(--miss-fg); }
+    .badge-prio-high { background: var(--miss-bg); color: var(--miss-fg); }
+    .badge-prio-med { background: var(--warn-bg); color: var(--warn-fg); }
+
+    .editable-field {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.91rem;
+      font-weight: 600;
+      color: var(--text);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 3px 6px;
+      margin: -3px 0 0 -6px;
+      transition: background-color 0.2s, border-color 0.2s;
+    }
+    .editable-field:hover { background: var(--surface); border-color: var(--border); }
+    .editable-field:focus { outline: none; background: var(--surface); border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-ring); }
+
+    .item-reason { font-size: 0.82rem; color: var(--muted); margin: 5px 0 0 0; }
+
+    .quote-chip {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.77rem;
+      font-style: italic;
+      color: var(--text-2);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.2s var(--ease-spring);
+    }
+    .quote-chip:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); transform: translateX(2px); }
+
+    .resolve-row { margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .resolve-input {
+      flex: 1;
+      min-width: 180px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .resolve-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-ring); }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      transition: all 0.2s;
+    }
+    .check-row.checked .editable-field { text-decoration: line-through; color: var(--muted); }
+    .check-box { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; flex-shrink: 0; }
+    .add-row { margin-top: 10px; display: flex; gap: 8px; }
+
+    .icon-del {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      transition: color 0.2s, background-color 0.2s;
+    }
+    .icon-del:hover { color: var(--miss-fg); background: var(--miss-bg); }
+
+    .empty-state {
+      text-align: center;
+      padding: 20px 14px;
+      color: var(--muted);
+      font-size: 0.86rem;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--surface-2);
+    }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s var(--ease-smooth);
+    }
+    .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(380px, 92vw);
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      z-index: 65;
+      transform: translateX(100%);
+      transition: transform 0.35s var(--ease-spring);
+      display: flex;
+      flex-direction: column;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-body { padding: 16px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 10px; }
+
+    .history-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 13px;
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: all 0.2s var(--ease-spring);
+    }
+    .history-item:hover { border-color: var(--primary); transform: translateX(-2px); }
+    .history-text {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .history-meta { font-size: 0.72rem; color: var(--muted); margin-top: 5px; display: flex; justify-content: space-between; }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(24px);
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+      z-index: 80;
+      opacity: 0;
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: opacity 0.25s, transform 0.35s var(--ease-spring);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .app-footer {
+      max-width: 1380px;
+      margin: 8px auto 26px;
+      padding: 0 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    #printReport { display: none; }
+
+    @media print {
+      @page { margin: 16mm 18mm; }
+      body { background: #ffffff !important; color: #0f172a !important; font-size: 10pt; line-height: 1.45; }
+      body::before, .topbar, .workspace, .app-footer, .drawer, .drawer-backdrop, .toast {
+        display: none !important;
+      }
+      #printReport {
+        display: block !important;
+        max-width: 100%;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        color: #0f172a;
+      }
+      .pr-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        padding-bottom: 10px;
+        margin-bottom: 14px;
+        border-bottom: 2px solid #0f766e;
+      }
+      .pr-title { font-size: 16pt; font-weight: 800; margin: 0; letter-spacing: -0.02em; color: #0f172a; }
+      .pr-subtitle { font-size: 9pt; color: #475569; margin: 2px 0 0 0; }
+      .pr-meta { text-align: right; font-size: 9pt; color: #334155; }
+      .pr-score { font-size: 14pt; font-weight: 800; color: #0f766e; display: block; }
+      .pr-stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .pr-stat {
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 7px 10px;
+        text-align: center;
+      }
+      .pr-stat strong { font-size: 13pt; display: block; line-height: 1.1; }
+      .pr-stat span { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.04em; color: #475569; font-weight: 700; }
+      .pr-request {
+        border-left: 3px solid #0f766e;
+        background: #f8fafc;
+        padding: 8px 12px;
+        margin: 0 0 14px 0;
+        font-size: 9.2pt;
+        color: #1e293b;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .pr-section { margin-bottom: 12px; break-inside: avoid; }
+      .pr-section h3 {
+        font-size: 9.5pt;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #0f766e;
+        margin: 0 0 6px 0;
+        padding-bottom: 3px;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      .pr-table { width: 100%; border-collapse: collapse; font-size: 9.2pt; }
+      .pr-table td { padding: 3px 6px 3px 0; vertical-align: top; border-bottom: 1px solid #f1f5f9; }
+      .pr-table td.pr-label { width: 28%; font-weight: 700; color: #334155; }
+      .pr-list { margin: 0; padding-left: 16px; font-size: 9.2pt; }
+      .pr-list li { margin-bottom: 3px; }
+      .pr-checklist { list-style: none; padding-left: 0; margin: 0; font-size: 9.2pt; }
+      .pr-checklist li { margin-bottom: 2px; }
+      .pr-tag { font-size: 7.5pt; font-weight: 700; color: #64748b; text-transform: uppercase; margin-left: 4px; }
+      .pr-empty { font-size: 9pt; color: #64748b; font-style: italic; margin: 0; }
+      .pr-footer {
+        margin-top: 16px;
+        padding-top: 6px;
+        border-top: 1px solid #e2e8f0;
+        font-size: 7.8pt;
+        color: #64748b;
+        display: flex;
+        justify-content: space-between;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <polyline points="9 15 11 17 15 13"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>
+            BriefReady
+            <span class="pill-local"><span class="pulse-dot"></span>Zero-API Rule Engine</span>
+          </h1>
+          <p class="brand-sub">Paste a vague project request, get an editable structured draft brief.</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn" id="btnHistory" type="button" title="Saved local drafts">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Drafts
+        </button>
+        <button class="btn" id="btnCopyQuestions" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copy Questions
+        </button>
+        <button class="btn" id="btnCopyBrief" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+          Copy Brief
+        </button>
+        <button class="btn btn-primary" id="btnPrintPdf" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Export PDF
+        </button>
+        <button class="btn btn-icon" id="btnTheme" type="button" aria-label="Toggle dark mode" title="Toggle dark/light theme">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="left-sticky">
+      <section class="panel" id="inputPanel">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            Paste Client Project Request
+          </h2>
+          <span class="runtime-tag" id="runtimeTag">Ready</span>
+        </div>
+        <div class="panel-body">
+          <div class="input-wrap" id="inputWrap">
+            <textarea id="requestInput" aria-label="Paste client project request" placeholder="Paste an email, Slack message, or WhatsApp request here..."></textarea>
+            <div class="scan-beam" aria-hidden="true"></div>
+          </div>
+
+          <div class="sample-row">
+            <span class="sample-label">Try sample:</span>
+            <button class="chip-sample" type="button" data-sample="vague">"Modern website quickly"</button>
+            <button class="chip-sample" type="button" data-sample="chat">Messy Chat</button>
+            <button class="chip-sample" type="button" data-sample="detailed">Well-Scoped Brief</button>
+          </div>
+
+          <div class="input-actions">
+            <button class="btn" id="btnClear" type="button">Clear</button>
+            <button class="btn btn-primary" id="btnAnalyze" type="button">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              Analyze Request
+            </button>
+          </div>
+
+          <div class="pipeline-bar" aria-label="Rule-based processing pipeline">
+            <span class="pipe-step" data-stage="1">1. Normalize</span>
+            <span class="pipe-step" data-stage="2">2. Extract</span>
+            <span class="pipe-step" data-stage="3">3. Lexicon</span>
+            <span class="pipe-step" data-stage="4">4. Audit</span>
+            <span class="pipe-step" data-stage="5">5. Quotes</span>
+            <span class="pipe-step" data-stage="6">6. Assemble</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="sourcePanel">
+        <div class="panel-header">
+          <h2 class="panel-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Original Wording &amp; Quote Trace
+          </h2>
+          <span class="runtime-tag">Exact span trace</span>
+        </div>
+        <div class="panel-body">
+          <div class="source-trace-box" id="sourceTraceBox">Paste a request and click Analyze to inspect verbatim quote bindings.</div>
+          <div class="legend-row">
+            <span><span class="legend-dot" style="background:var(--ok-border);"></span>Confirmed phrase</span>
+            <span><span class="legend-dot" style="background:var(--warn-border);"></span>Flagged vague term</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="right-stack">
+      <section class="panel summary-card">
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 72 72" aria-hidden="true">
+            <circle class="gauge-bg" cx="36" cy="36" r="29"></circle>
+            <circle class="gauge-fill" id="gaugeFill" cx="36" cy="36" r="29" stroke-dasharray="182.2" stroke-dashoffset="182.2"></circle>
+          </svg>
+          <div class="gauge-text">
+            <h2 id="clarityTitle">Scope Clarity: 0%</h2>
+            <p id="claritySubtitle">Zero silent assumptions — unresolved gaps stay marked To be confirmed.</p>
+          </div>
+        </div>
+
+        <div class="kpi-group">
+          <div class="kpi-pill kpi-ok">
+            <span class="kpi-num" id="kpiConfirmed">0</span>
+            <span class="kpi-lbl">Confirmed</span>
+          </div>
+          <div class="kpi-pill kpi-warn">
+            <span class="kpi-num" id="kpiUnclear">0</span>
+            <span class="kpi-lbl">Unclear</span>
+          </div>
+          <div class="kpi-pill kpi-miss">
+            <span class="kpi-num" id="kpiMissing">0</span>
+            <span class="kpi-lbl">Missing</span>
+          </div>
+        </div>
+      </section>
+
+      <nav class="tabs-bar" aria-label="Brief sections">
+        <button class="tab-btn active" type="button" data-tab="all">All Sections</button>
+        <button class="tab-btn" type="button" data-tab="confirmed">1. Confirmed</button>
+        <button class="tab-btn" type="button" data-tab="unclear">2. Unclear</button>
+        <button class="tab-btn" type="button" data-tab="missing">3. Missing</button>
+        <button class="tab-btn" type="button" data-tab="checklist">4. Checklist</button>
+        <button class="tab-btn" type="button" data-tab="questions">5. Client Qs</button>
+      </nav>
+
+      <section class="panel brief-section" data-section="confirmed">
+        <div class="panel-header">
+          <h2 class="panel-title"><span class="badge badge-ok">1. Confirmed</span> Explicitly Stated Facts</h2>
+          <span class="runtime-tag">Inline editable</span>
+        </div>
+        <div class="panel-body">
+          <div class="item-list" id="confirmedList"></div>
+        </div>
+      </section>
+
+      <section class="panel brief-section" data-section="unclear">
+        <div class="panel-header">
+          <h2 class="panel-title"><span class="badge badge-warn">2. Unclear</span> Flagged Vague Terms</h2>
+          <span class="runtime-tag">Longest-match lexicon</span>
+        </div>
+        <div class="panel-body">
+          <div class="item-list" id="unclearList"></div>
+        </div>
+      </section>
+
+      <section class="panel brief-section" data-section="missing">
+        <div class="panel-header">
+          <h2 class="panel-title"><span class="badge badge-miss">3. Missing</span> Unsettled Scoping Decisions</h2>
+          <span class="runtime-tag">8-category audit</span>
+        </div>
+        <div class="panel-body">
+          <div class="item-list" id="missingList"></div>
+        </div>
+      </section>
+
+      <section class="panel brief-section" data-section="checklist">
+        <div class="panel-header">
+          <h2 class="panel-title">4. Editable Deliverables Checklist</h2>
+          <span class="runtime-tag">Confirmed + TBC</span>
+        </div>
+        <div class="panel-body">
+          <div class="item-list" id="checklistList"></div>
+          <div class="add-row">
+            <input type="text" class="resolve-input" id="newChecklistInput" placeholder="Add a custom deliverable..." aria-label="Add custom deliverable" />
+            <button class="btn btn-sm" id="btnAddChecklist" type="button">+ Add Item</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel brief-section" data-section="questions">
+        <div class="panel-header">
+          <h2 class="panel-title">5. Prioritized Client Clarification Questions</h2>
+          <button class="btn btn-sm btn-primary" id="btnCopyQuestionsInline" type="button">Copy Ready-to-Send</button>
+        </div>
+        <div class="panel-body">
+          <div class="item-list" id="questionsList"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <span><strong>BriefReady</strong> &middot; Deterministic Rule-Based Scoping Assistant (Zero External APIs)</span>
+    <span>Built by <strong>Team Hack IT</strong> &middot; Hack the Future</span>
+  </footer>
+
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="historyDrawer" aria-label="Saved local drafts">
+    <div class="panel-header">
+      <h2 class="panel-title">Recent Local Drafts</h2>
+      <button class="btn btn-sm" id="btnCloseDrawer" type="button">Close</button>
+    </div>
+    <div class="drawer-body" id="historyList"></div>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <article id="printReport" aria-hidden="true"></article>
+
+  <script type="module">
+    import { analyzeBrief } from "./src/engine/analyzeBrief.js";
+    import { toUiBrief } from "./src/engine/adapter.js";
+    import { CATEGORIES } from "./src/engine/categories.js";
+
+    const SAMPLES = {
+      vague: "Build a modern website quickly.",
+      chat: "Hey! We need a clean, simple landing page + contact form and maybe a blog ASAP. Keep it affordable and user-friendly. Let's launch next month!",
+      detailed: "Build a 5-page marketing website (Home, About, Services, Pricing, Contact) with a contact form and CMS blog. Client will provide all copy and images by Jan 10. Final launch deadline is Feb 15, 2027. Definition of done: mobile-responsive, Lighthouse score above 90, and deployed to Vercel."
+    };
+
+    const STORAGE_KEY = "briefready_drafts_v1";
+    let currentBrief = null;
+    let activeTab = "all";
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveToHistory(brief) {
+      if (!brief || !brief.rawText) return;
+      try {
+        const list = loadHistory().filter((item) => item.rawText !== brief.rawText);
+        list.unshift({
+          rawText: brief.rawText,
+          savedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          confirmedCount: brief.confirmed.length,
+          missingCount: brief.missing.length,
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(0, 8)));
+      } catch {
+        // Ignore storage quota or sandbox restrictions
+      }
+    }
+
+    const elInput = document.getElementById("requestInput");
+    const elInputWrap = document.getElementById("inputWrap");
+    const elRuntimeTag = document.getElementById("runtimeTag");
+    const elSourceTrace = document.getElementById("sourceTraceBox");
+    const elGaugeFill = document.getElementById("gaugeFill");
+    const elClarityTitle = document.getElementById("clarityTitle");
+    const elClaritySubtitle = document.getElementById("claritySubtitle");
+    const elKpiConfirmed = document.getElementById("kpiConfirmed");
+    const elKpiUnclear = document.getElementById("kpiUnclear");
+    const elKpiMissing = document.getElementById("kpiMissing");
+    const elConfirmedList = document.getElementById("confirmedList");
+    const elUnclearList = document.getElementById("unclearList");
+    const elMissingList = document.getElementById("missingList");
+    const elChecklistList = document.getElementById("checklistList");
+    const elQuestionsList = document.getElementById("questionsList");
+    const elToast = document.getElementById("toast");
+    const elPrintReport = document.getElementById("printReport");
+    const elHistoryDrawer = document.getElementById("historyDrawer");
+    const elDrawerBackdrop = document.getElementById("drawerBackdrop");
+    const elHistoryList = document.getElementById("historyList");
+
+    let toastTimer = null;
+    function showToast(msg) {
+      elToast.textContent = msg;
+      elToast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => elToast.classList.remove("show"), 2400);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => showToast(successMsg))
+          .catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg);
+      } catch {
+        showToast("Could not copy automatically.");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function animatePipeline(elapsedMs) {
+      elInputWrap.classList.remove("scanning");
+      void elInputWrap.offsetWidth;
+      elInputWrap.classList.add("scanning");
+
+      const steps = document.querySelectorAll(".pipe-step");
+      steps.forEach((s) => s.classList.remove("done", "active"));
+      steps.forEach((step, idx) => {
+        setTimeout(() => {
+          step.classList.add("done", "active");
+          setTimeout(() => step.classList.remove("active"), 180);
+        }, idx * 70);
+      });
+
+      elRuntimeTag.textContent = `Parsed in ${elapsedMs}ms · Deterministic`;
+    }
+
+    function renderSourceHighlights() {
+      if (!currentBrief || !currentBrief.rawText) {
+        elSourceTrace.textContent = "Paste a request and click Analyze to inspect verbatim quote bindings.";
+        return;
+      }
+
+      const raw = currentBrief.rawText;
+      const marks = [];
+
+      // Use exact [start, end] spans from the engine (unclear first so vague words stay highlighted)
+      currentBrief.unclear.forEach((u) => {
+        if (!Array.isArray(u.span)) return;
+        const [start, end] = u.span;
+        if (start >= 0 && end <= raw.length && end > start) {
+          marks.push({ start, end, type: "unclear", refId: u.id });
+        }
+      });
+
+      currentBrief.confirmed.forEach((c) => {
+        if (!Array.isArray(c.span)) return;
+        const [start, end] = c.span;
+        if (start < 0 || end > raw.length || end <= start) return;
+        const overlaps = marks.some((mk) => !(end <= mk.start || start >= mk.end));
+        if (!overlaps) {
+          marks.push({ start, end, type: "confirmed", refId: c.id });
+        }
+      });
+
+      marks.sort((a, b) => a.start - b.start);
+
+      let html = "";
+      let cursor = 0;
+      marks.forEach((mk) => {
+        if (mk.start > cursor) {
+          html += escapeHtml(raw.slice(cursor, mk.start));
+        }
+        const cls = mk.type === "unclear" ? "hl-unclear" : "hl-confirmed";
+        html += `<span class="${cls}" data-trace-id="${escapeHtml(mk.refId)}">${escapeHtml(raw.slice(mk.start, mk.end))}</span>`;
+        cursor = mk.end;
+      });
+      if (cursor < raw.length) {
+        html += escapeHtml(raw.slice(cursor));
+      }
+
+      elSourceTrace.innerHTML = html;
+
+      elSourceTrace.querySelectorAll("[data-trace-id]").forEach((span) => {
+        span.addEventListener("click", () => {
+          const id = span.getAttribute("data-trace-id");
+          const targetCard = document.querySelector(`[data-item-id="${id}"]`);
+          if (targetCard) {
+            targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+            targetCard.classList.remove("flash-focus");
+            void targetCard.offsetWidth;
+            targetCard.classList.add("flash-focus");
+            setTimeout(() => targetCard.classList.remove("flash-focus"), 1100);
+          }
+        });
+      });
+    }
+
+    function pulseSourceQuote(refId) {
+      const span = elSourceTrace.querySelector(`[data-trace-id="${refId}"]`);
+      if (span) {
+        span.scrollIntoView({ behavior: "smooth", block: "center" });
+        span.classList.remove("hl-pulse");
+        void span.offsetWidth;
+        span.classList.add("hl-pulse");
+      } else {
+        showToast("Quote verified verbatim in the pasted request.");
+      }
+    }
+
+    function computeClarityMetrics(brief) {
+      const c = brief ? brief.confirmed.length : 0;
+      const u = brief ? brief.unclear.length : 0;
+      const m = brief ? brief.missing.length : 0;
+      const totalCategories = brief?.totalCategories || CATEGORIES.length;
+      const coveredCategories = Math.max(0, totalCategories - m);
+      const hasDeliverable = brief
+        ? brief.confirmed.some((item) => item.source === "deliverable" || item.category === "Core Deliverable")
+        : false;
+      const baseScore = (coveredCategories / totalCategories) * 85 + (hasDeliverable ? 15 : 0);
+      const ambiguityFactor = 1 / (1 + u * 0.14);
+      const score = brief && brief.rawText
+        ? Math.max(0, Math.min(100, Math.round(baseScore * ambiguityFactor)))
+        : 0;
+      return { c, u, m, totalCategories, coveredCategories, score };
+    }
+
+    function updateSummaryGauge() {
+      const { c, u, m, score } = computeClarityMetrics(currentBrief);
+
+      elKpiConfirmed.textContent = c;
+      elKpiUnclear.textContent = u;
+      elKpiMissing.textContent = m;
+
+      const circumference = 182.2;
+      const offset = circumference - (score / 100) * circumference;
+      elGaugeFill.style.strokeDashoffset = offset;
+      elGaugeFill.style.stroke = score >= 75 ? "#16a34a" : score >= 40 ? "#d97706" : "#dc2626";
+
+      elClarityTitle.textContent = `Scope Clarity: ${score}%`;
+      if (score >= 80) {
+        elClaritySubtitle.textContent = "Strong specification — minimal follow-up needed before kickoff.";
+      } else if (score >= 40) {
+        elClaritySubtitle.textContent = "Partially scoped — resolve flagged terms and missing decisions first.";
+      } else {
+        elClaritySubtitle.textContent = "High ambiguity — send prioritized client questions before quoting or building.";
+      }
+    }
+
+    function renderBrief() {
+      updateSummaryGauge();
+      renderSourceHighlights();
+
+      if (!currentBrief || !currentBrief.rawText) {
+        elConfirmedList.innerHTML = '<div class="empty-state">No request analyzed yet.</div>';
+        elUnclearList.innerHTML = '<div class="empty-state">Flagged vague terms will appear here.</div>';
+        elMissingList.innerHTML = '<div class="empty-state">Missing scoping categories will appear here.</div>';
+        elChecklistList.innerHTML = '<div class="empty-state">Deliverables checklist will populate here.</div>';
+        elQuestionsList.innerHTML = '<div class="empty-state">Client clarification questions will appear here.</div>';
+        return;
+      }
+
+      if (currentBrief.confirmed.length === 0) {
+        elConfirmedList.innerHTML = '<div class="empty-state">No explicit requirements confirmed yet. Avoid assuming unstated details.</div>';
+      } else {
+        elConfirmedList.innerHTML = currentBrief.confirmed
+          .map(
+            (item, idx) => `
+            <div class="item-card" data-item-id="${escapeHtml(item.id)}" style="animation-delay:${idx * 45}ms">
+              <div class="item-top">
+                <div style="flex:1;">
+                  <input class="editable-field" type="text" value="${escapeHtml(item.summary)}" data-edit-confirmed="${escapeHtml(item.id)}" aria-label="Edit confirmed requirement" />
+                </div>
+                <span class="badge badge-ok">${escapeHtml(item.category)}</span>
+              </div>
+              <button class="quote-chip" type="button" data-trace-btn="${escapeHtml(item.id)}">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                Original quote: &ldquo;${escapeHtml(item.quote)}&rdquo;
+              </button>
+            </div>
+          `
+          )
+          .join("");
+      }
+
+      if (currentBrief.unclear.length === 0) {
+        elUnclearList.innerHTML = '<div class="empty-state">No vague lexicon terms detected in this request.</div>';
+      } else {
+        elUnclearList.innerHTML = currentBrief.unclear
+          .map(
+            (item, idx) => `
+            <div class="item-card" data-item-id="${escapeHtml(item.id)}" style="animation-delay:${idx * 45}ms">
+              <div class="item-top">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span class="badge badge-warn">&ldquo;${escapeHtml(item.term)}&rdquo;</span>
+                  <strong style="font-size:0.88rem;">Vague / subjective wording</strong>
+                </div>
+                <button class="icon-del" type="button" data-dismiss-unclear="${escapeHtml(item.id)}" title="Dismiss flag">Dismiss</button>
+              </div>
+              <p class="item-reason">${escapeHtml(item.reason)}</p>
+              <button class="quote-chip" type="button" data-trace-btn="${escapeHtml(item.id)}">
+                Trace in source: &ldquo;${escapeHtml(item.quote)}&rdquo;
+              </button>
+            </div>
+          `
+          )
+          .join("");
+      }
+
+      if (currentBrief.missing.length === 0) {
+        elMissingList.innerHTML = `<div class="empty-state">All ${currentBrief.totalCategories || CATEGORIES.length} core scoping categories are addressed!</div>`;
+      } else {
+        elMissingList.innerHTML = currentBrief.missing
+          .map(
+            (item, idx) => `
+            <div class="item-card" data-item-id="${escapeHtml(item.id)}" style="animation-delay:${idx * 45}ms">
+              <div class="item-top">
+                <strong style="font-size:0.9rem;">${escapeHtml(item.category)}</strong>
+                <span class="badge badge-miss">To be confirmed</span>
+              </div>
+              <p class="item-reason">Not mentioned (or explicitly undecided) in the pasted request.</p>
+              <div class="resolve-row">
+                <input class="resolve-input" type="text" placeholder="Type client answer to confirm..." data-resolve-input="${escapeHtml(item.id)}" aria-label="Resolve missing ${escapeHtml(item.category)}" />
+                <button class="btn btn-sm" type="button" data-resolve-btn="${escapeHtml(item.id)}">Promote to Confirmed</button>
+              </div>
+            </div>
+          `
+          )
+          .join("");
+      }
+
+      if (currentBrief.checklist.length === 0) {
+        elChecklistList.innerHTML = '<div class="empty-state">No checklist items yet. Add one below.</div>';
+      } else {
+        elChecklistList.innerHTML = currentBrief.checklist
+          .map(
+            (item) => `
+            <div class="check-row ${item.checked ? "checked" : ""}">
+              <input class="check-box" type="checkbox" ${item.checked ? "checked" : ""} data-toggle-chk="${escapeHtml(item.id)}" aria-label="Toggle deliverable" />
+              <input class="editable-field" type="text" value="${escapeHtml(item.text)}" data-edit-chk="${escapeHtml(item.id)}" aria-label="Edit deliverable" />
+              <span class="badge ${item.confirmed ? "badge-ok" : "badge-miss"}">${item.confirmed ? "Confirmed" : "TBC"}</span>
+              <button class="icon-del" type="button" data-del-chk="${escapeHtml(item.id)}" aria-label="Remove item" title="Remove">&times;</button>
+            </div>
+          `
+          )
+          .join("");
+      }
+
+      if (currentBrief.questions.length === 0) {
+        elQuestionsList.innerHTML = '<div class="empty-state">No clarification questions needed — scope is complete.</div>';
+      } else {
+        elQuestionsList.innerHTML = currentBrief.questions
+          .map(
+            (q, idx) => `
+            <div class="check-row" style="align-items:flex-start;">
+              <input class="check-box" style="margin-top:4px;" type="checkbox" ${q.included ? "checked" : ""} data-toggle-q="${escapeHtml(q.id)}" aria-label="Include question in copy" />
+              <div style="flex:1;">
+                <input class="editable-field" type="text" value="${escapeHtml(q.text)}" data-edit-q="${escapeHtml(q.id)}" aria-label="Edit client question ${idx + 1}" />
+                <div style="margin-top:4px;font-size:0.74rem;color:var(--muted);">${escapeHtml(q.sourceLabel)}</div>
+              </div>
+              <span class="badge ${q.priority === "High" ? "badge-prio-high" : "badge-prio-med"}">${escapeHtml(q.priority)}</span>
+            </div>
+          `
+          )
+          .join("");
+      }
+
+      bindDynamicHandlers();
+    }
+
+    function bindDynamicHandlers() {
+      document.querySelectorAll("[data-trace-btn]").forEach((btn) => {
+        btn.addEventListener("click", () => pulseSourceQuote(btn.getAttribute("data-trace-btn")));
+      });
+
+      document.querySelectorAll("[data-edit-confirmed]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const id = inp.getAttribute("data-edit-confirmed");
+          const target = currentBrief.confirmed.find((c) => c.id === id);
+          if (target) target.summary = inp.value;
+        });
+      });
+
+      document.querySelectorAll("[data-dismiss-unclear]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-dismiss-unclear");
+          currentBrief.unclear = currentBrief.unclear.filter((u) => u.id !== id);
+          renderBrief();
+          showToast("Flag dismissed.");
+        });
+      });
+
+      document.querySelectorAll("[data-resolve-btn]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-resolve-btn");
+          const input = document.querySelector(`[data-resolve-input="${id}"]`);
+          const val = input ? input.value.trim() : "";
+          if (!val) {
+            showToast("Type the client answer first.");
+            if (input) input.focus();
+            return;
+          }
+          const missingItem = currentBrief.missing.find((m) => m.id === id);
+          if (!missingItem) return;
+          currentBrief.missing = currentBrief.missing.filter((m) => m.id !== id);
+          currentBrief.confirmed.push({
+            id: `conf-manual-${Date.now()}`,
+            category: missingItem.category,
+            summary: val,
+            quote: "Confirmed manually during review",
+            span: null,
+          });
+          const tbcIdx = currentBrief.checklist.findIndex(
+            (ch) => !ch.confirmed && ch.text === missingItem.toConfirmText
+          );
+          if (tbcIdx !== -1) {
+            currentBrief.checklist[tbcIdx].text = `${missingItem.category}: ${val}`;
+            currentBrief.checklist[tbcIdx].confirmed = true;
+          }
+          renderBrief();
+          showToast("Promoted to Confirmed Requirements!");
+        });
+      });
+
+      document.querySelectorAll("[data-toggle-chk]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const item = currentBrief.checklist.find((c) => c.id === cb.getAttribute("data-toggle-chk"));
+          if (item) {
+            item.checked = cb.checked;
+            renderBrief();
+          }
+        });
+      });
+
+      document.querySelectorAll("[data-edit-chk]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const item = currentBrief.checklist.find((c) => c.id === inp.getAttribute("data-edit-chk"));
+          if (item) item.text = inp.value;
+        });
+      });
+
+      document.querySelectorAll("[data-del-chk]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-del-chk");
+          currentBrief.checklist = currentBrief.checklist.filter((c) => c.id !== id);
+          renderBrief();
+        });
+      });
+
+      document.querySelectorAll("[data-toggle-q]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const q = currentBrief.questions.find((item) => item.id === cb.getAttribute("data-toggle-q"));
+          if (q) q.included = cb.checked;
+        });
+      });
+
+      document.querySelectorAll("[data-edit-q]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const q = currentBrief.questions.find((item) => item.id === inp.getAttribute("data-edit-q"));
+          if (q) q.text = inp.value;
+        });
+      });
+    }
+
+    function formatClientQuestions() {
+      if (!currentBrief) return "";
+      const selected = currentBrief.questions.filter((q) => q.included);
+      if (selected.length === 0) return "No open questions remaining — ready to proceed!";
+      const lines = [
+        "Hi! Thanks for sharing your project request. Before we finalize the scope and timeline, could you clarify a few quick details?",
+        "",
+      ];
+      selected.forEach((q, idx) => lines.push(`${idx + 1}. ${q.text}`));
+      lines.push("", "Once you confirm these points, I will send over the finalized brief and schedule.");
+      return lines.join("\n");
+    }
+
+    function formatFullBrief() {
+      if (!currentBrief) return "";
+      const { c, u, m, totalCategories, coveredCategories, score } = computeClarityMetrics(currentBrief);
+      const includedQuestions = currentBrief.questions.filter((q) => q.included);
+      const confirmedChecklistCount = currentBrief.checklist.filter((ch) => ch.confirmed).length;
+
+      const lines = [
+        `BriefReady Summary — Scope Clarity: ${score}% (${coveredCategories}/${totalCategories} categories)`,
+        "",
+        "Original Request",
+        `"${currentBrief.rawText.trim()}"`,
+        "",
+        `Confirmed (${c})`,
+      ];
+
+      if (c === 0) {
+        lines.push("- None explicitly confirmed.");
+      } else {
+        currentBrief.confirmed.forEach((item) => lines.push(`- ${item.category}: ${item.summary}`));
+      }
+
+      lines.push("", `Unclear Wording (${u})`);
+      if (u === 0) {
+        lines.push("- None flagged.");
+      } else {
+        currentBrief.unclear.forEach((item) => lines.push(`- "${item.term}" — ${item.reason}`));
+      }
+
+      lines.push("", `Missing Decisions (${m})`);
+      if (m === 0) {
+        lines.push(`- None — all ${totalCategories} categories covered.`);
+      } else {
+        currentBrief.missing.forEach((item) => lines.push(`- ${item.category} (To be confirmed)`));
+      }
+
+      lines.push("", `Checklist (${confirmedChecklistCount}/${currentBrief.checklist.length} confirmed)`);
+      if (currentBrief.checklist.length === 0) {
+        lines.push("- No items.");
+      } else {
+        currentBrief.checklist.forEach((ch) => {
+          const box = ch.checked ? "x" : " ";
+          const tag = ch.confirmed ? "" : " [TBC]";
+          lines.push(`- [${box}] ${ch.text}${tag}`);
+        });
+      }
+
+      lines.push("", `Open Questions (${includedQuestions.length})`);
+      if (includedQuestions.length === 0) {
+        lines.push("- None remaining.");
+      } else {
+        includedQuestions.forEach((q, i) => lines.push(`${i + 1}. [${q.priority}] ${q.text}`));
+      }
+
+      return lines.join("\n");
+    }
+
+    function renderPrintReport() {
+      if (!currentBrief) {
+        elPrintReport.innerHTML = "";
+        return;
+      }
+      const { c, u, m, totalCategories, coveredCategories, score } = computeClarityMetrics(currentBrief);
+      const includedQuestions = currentBrief.questions.filter((q) => q.included);
+      const dateStr = new Date().toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+
+      const confirmedHtml = c === 0
+        ? '<p class="pr-empty">None explicitly confirmed yet.</p>'
+        : `<table class="pr-table">${currentBrief.confirmed
+            .map((item) => `<tr><td class="pr-label">${escapeHtml(item.category)}</td><td>${escapeHtml(item.summary)}</td></tr>`)
+            .join("")}</table>`;
+
+      const unclearHtml = u === 0
+        ? '<p class="pr-empty">No vague terms flagged.</p>'
+        : `<ul class="pr-list">${currentBrief.unclear
+            .map((item) => `<li><strong>&ldquo;${escapeHtml(item.term)}&rdquo;</strong> — ${escapeHtml(item.reason)}</li>`)
+            .join("")}</ul>`;
+
+      const missingHtml = m === 0
+        ? `<p class="pr-empty">All ${totalCategories} core scoping categories are covered.</p>`
+        : `<ul class="pr-list">${currentBrief.missing
+            .map((item) => `<li><strong>${escapeHtml(item.category)}</strong> <span class="pr-tag">To be confirmed</span></li>`)
+            .join("")}</ul>`;
+
+      const checklistHtml = currentBrief.checklist.length === 0
+        ? '<p class="pr-empty">No deliverables listed.</p>'
+        : `<ul class="pr-checklist">${currentBrief.checklist
+            .map((ch) => `<li>${ch.checked ? "&#9745;" : "&#9744;"} ${escapeHtml(ch.text)}${ch.confirmed ? "" : ' <span class="pr-tag">TBC</span>'}</li>`)
+            .join("")}</ul>`;
+
+      const questionsHtml = includedQuestions.length === 0
+        ? '<p class="pr-empty">No open clarification questions.</p>'
+        : `<ol class="pr-list">${includedQuestions
+            .map((q) => `<li>${escapeHtml(q.text)} <span class="pr-tag">${escapeHtml(q.priority)}</span></li>`)
+            .join("")}</ol>`;
+
+      elPrintReport.innerHTML = `
+        <div class="pr-header">
+          <div>
+            <h1 class="pr-title">BriefReady — Project Brief</h1>
+            <p class="pr-subtitle">Structured summary of confirmed scope, unclear wording, and open decisions</p>
+          </div>
+          <div class="pr-meta">
+            <span class="pr-score">Scope Clarity: ${score}%</span>
+            <span>${coveredCategories}/${totalCategories} categories · ${escapeHtml(dateStr)}</span>
+          </div>
+        </div>
+
+        <div class="pr-stats">
+          <div class="pr-stat"><strong>${c}</strong><span>Confirmed</span></div>
+          <div class="pr-stat"><strong>${u}</strong><span>Unclear</span></div>
+          <div class="pr-stat"><strong>${m}</strong><span>Missing</span></div>
+        </div>
+
+        <div class="pr-section">
+          <h3>Original Request</h3>
+          <p class="pr-request">&ldquo;${escapeHtml(currentBrief.rawText.trim())}&rdquo;</p>
+        </div>
+
+        <div class="pr-section">
+          <h3>1. Confirmed Requirements</h3>
+          ${confirmedHtml}
+        </div>
+
+        <div class="pr-section">
+          <h3>2. Unclear Wording</h3>
+          ${unclearHtml}
+        </div>
+
+        <div class="pr-section">
+          <h3>3. Missing Decisions</h3>
+          ${missingHtml}
+        </div>
+
+        <div class="pr-section">
+          <h3>4. Deliverables Checklist</h3>
+          ${checklistHtml}
+        </div>
+
+        <div class="pr-section">
+          <h3>5. Client Clarification Questions</h3>
+          ${questionsHtml}
+        </div>
+
+        <div class="pr-footer">
+          <span>Generated by BriefReady (Deterministic Rule Engine)</span>
+          <span>Unresolved items remain marked To be confirmed.</span>
+        </div>
+      `;
+    }
+
+    function runAnalysis(shouldSave) {
+      const val = elInput.value;
+      if (!val.trim()) {
+        showToast("Please paste a project request first.");
+        elInput.focus();
+        return;
+      }
+      const t0 = performance.now();
+      const result = analyzeBrief(val);
+      const elapsedMs = performance.now() - t0;
+      currentBrief = toUiBrief(result, elapsedMs);
+      animatePipeline(currentBrief.elapsedMs);
+      renderBrief();
+      if (shouldSave) saveToHistory(currentBrief);
+    }
+
+    document.getElementById("btnAnalyze").addEventListener("click", () => runAnalysis(true));
+
+    document.getElementById("btnClear").addEventListener("click", () => {
+      elInput.value = "";
+      currentBrief = null;
+      elRuntimeTag.textContent = "Ready";
+      document.querySelectorAll(".pipe-step").forEach((s) => s.classList.remove("done", "active"));
+      renderBrief();
+      elInput.focus();
+    });
+
+    document.querySelectorAll(".chip-sample").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-sample");
+        elInput.value = SAMPLES[key] || "";
+        runAnalysis(true);
+      });
+    });
+
+    document.getElementById("btnAddChecklist").addEventListener("click", () => {
+      const inp = document.getElementById("newChecklistInput");
+      const val = inp.value.trim();
+      if (!val) return;
+      if (!currentBrief) {
+        showToast("Analyze a request first.");
+        return;
+      }
+      currentBrief.checklist.push({
+        id: `chk-u-${Date.now()}`,
+        text: val,
+        confirmed: true,
+        checked: false,
+      });
+      inp.value = "";
+      renderBrief();
+    });
+
+    document.getElementById("newChecklistInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        document.getElementById("btnAddChecklist").click();
+      }
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.getAttribute("data-tab");
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".brief-section").forEach((sec) => {
+          const match = activeTab === "all" || sec.getAttribute("data-section") === activeTab;
+          sec.classList.toggle("hidden-tab", !match);
+        });
+      });
+    });
+
+    document.getElementById("btnCopyQuestions").addEventListener("click", () => {
+      if (!currentBrief) return showToast("Analyze a request first.");
+      copyText(formatClientQuestions(), "Client questions copied to clipboard!");
+    });
+
+    document.getElementById("btnCopyQuestionsInline").addEventListener("click", () => {
+      if (!currentBrief) return showToast("Analyze a request first.");
+      copyText(formatClientQuestions(), "Client questions copied to clipboard!");
+    });
+
+    document.getElementById("btnCopyBrief").addEventListener("click", () => {
+      if (!currentBrief) return showToast("Analyze a request first.");
+      copyText(formatFullBrief(), "Brief summary copied to clipboard!");
+    });
+
+    document.getElementById("btnPrintPdf").addEventListener("click", () => {
+      if (!currentBrief) return showToast("Analyze a request first.");
+      renderPrintReport();
+      window.print();
+    });
+
+    document.getElementById("btnTheme").addEventListener("click", () => {
+      const html = document.documentElement;
+      const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      html.setAttribute("data-theme", next);
+      showToast(next === "dark" ? "Dark mode enabled" : "Light mode enabled");
+    });
+
+    function openDrawer() {
+      const items = loadHistory();
+      if (items.length === 0) {
+        elHistoryList.innerHTML = '<div class="empty-state">No saved drafts yet. Analyzed requests are stored locally in your browser.</div>';
+      } else {
+        elHistoryList.innerHTML = items
+          .map(
+            (item, idx) => `
+            <div class="history-item" data-load-hist="${idx}">
+              <div class="history-text">${escapeHtml(item.rawText)}</div>
+              <div class="history-meta">
+                <span>${item.confirmedCount} confirmed · ${item.missingCount} missing</span>
+                <span>${escapeHtml(item.savedAt)}</span>
+              </div>
+            </div>
+          `
+          )
+          .join("");
+        elHistoryList.querySelectorAll("[data-load-hist]").forEach((el) => {
+          el.addEventListener("click", () => {
+            const chosen = items[Number(el.getAttribute("data-load-hist"))];
+            if (chosen) {
+              elInput.value = chosen.rawText;
+              closeDrawer();
+              runAnalysis(false);
+            }
+          });
+        });
+      }
+      elDrawerBackdrop.classList.add("open");
+      elHistoryDrawer.classList.add("open");
+    }
+
+    function closeDrawer() {
+      elDrawerBackdrop.classList.remove("open");
+      elHistoryDrawer.classList.remove("open");
+    }
+
+    document.getElementById("btnHistory").addEventListener("click", openDrawer);
+    document.getElementById("btnCloseDrawer").addEventListener("click", closeDrawer);
+    elDrawerBackdrop.addEventListener("click", closeDrawer);
+
+    elInput.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        runAnalysis(true);
+      }
+    });
+
+    elInput.value = SAMPLES.vague;
+    runAnalysis(true);
+  </script>
+</body>
+</html>
